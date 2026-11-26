@@ -36,18 +36,21 @@
   .primary { background: var(--accent); color: #fff; }
   .secondary { border: 1px solid var(--accent); color: var(--accent); background: transparent; }
   .hidden { display: none; }
-  /* Narrow screens: Drive's player switches to a compact layout with a bar across
-     the top and its controls below the picture. In a plain 16:9 frame those controls
-     get pushed out of view, so the frame gets about 96px of extra height here. */
-  @media (max-width: 600px) {
-    .frame.landscape::before { padding-top: calc(56.25% + 96px); }
+  /* Touch devices (phones, most tablets): Drive's embedded player picks its layout
+     from the frame's shape. A frame wider than it is tall gets Drive's sideways
+     layout, a dark layer with controls over the whole picture. A frame at least as
+     tall as it is wide gets the normal layout with controls at the bottom (tested on
+     an Android phone: square and tall frames worked; 16:9, 4:3 and 16:9 + 96px did not).
+     So touch devices get a square frame; the landscape video sits in the middle. */
+  @media (pointer: coarse) {
+    .frame.landscape { max-width: min(100%, 72vh); }
+    .frame.landscape::before { padding-top: 100%; }
   }
-  /* Phone held sideways: shrink the heading so the whole video fits on screen. */
+  /* Phone held sideways: shrink the heading so more of the screen is left for the video. */
   @media (max-height: 500px) and (orientation: landscape) {
     main { padding-top: 12px; }
     h1 { font-size: 22px; margin-bottom: 2px; }
     .sub { margin-bottom: 10px; font-size: 15px; }
-    .frame.landscape { max-width: calc(72vh * 16 / 9); }
   }
 </style>
 </head>
