@@ -36,6 +36,17 @@
   .primary { background: var(--accent); color: #fff; }
   .secondary { border: 1px solid var(--accent); color: var(--accent); background: transparent; }
   .hidden { display: none; }
+  /* Our own poster for YouTube videos: the video's thumbnail and one play button.
+     YouTube's player (title bar, logo, buttons) only loads after the tap. */
+  .poster { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0;
+            background: #000; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .poster .play { position: absolute; left: 50%; top: 50%; width: 76px; height: 76px;
+                  margin: -38px 0 0 -38px; border-radius: 50%; background: rgba(250, 246, 239, 0.92);
+                  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.3); }
+  .poster .play::after { content: ""; position: absolute; left: 31px; top: 23px;
+                         border-style: solid; border-width: 15px 0 15px 24px;
+                         border-color: transparent transparent transparent var(--accent); }
   /* Touch devices (phones, most tablets): Drive's embedded player picks its layout
      from the frame's shape. A frame wider than it is tall gets Drive's sideways
      layout, a dark layer with controls over the whole picture. A frame at least as
@@ -112,6 +123,33 @@
     }
   }
 
+  // A clean poster that swaps itself for YouTube's player on the first tap.
+  // autoplay=1 starts playback right away on most phones; if a browser still wants
+  // a tap inside the player (some iPhones), YouTube shows its own play button.
+  function youTubePoster(id) {
+    const btn = document.createElement('button');
+    btn.className = 'poster';
+    btn.setAttribute('aria-label', 'Play video');
+    const img = document.createElement('img');
+    img.alt = '';
+    img.src = 'https://i.ytimg.com/vi/' + id + '/maxresdefault.jpg';
+    img.onerror = () => { img.onerror = null; img.src = 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg'; };
+    const play = document.createElement('span');
+    play.className = 'play';
+    btn.append(img, play);
+    btn.onclick = () => {
+      const iframe = document.createElement('iframe');
+      iframe.src = 'https://www.youtube-nocookie.com/embed/' + id +
+        '?autoplay=1&rel=0&playsinline=1&iv_load_policy=3';
+      iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen';
+      iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+      iframe.title = 'Thank-you video';
+      iframe.allowFullscreen = true;
+      btn.replaceWith(iframe);
+    };
+    return btn;
+  }
+
   function render(d) {
     if (d.state === 'album') {
       show('Opening the photo album...');
@@ -136,18 +174,15 @@
       const id = encodeURIComponent(d.videoId || d.fileId);
       const frame = $('video');
       frame.className = 'frame ' + (d.shape === 'portrait' ? 'portrait' : 'landscape') + ' ' + provider;
-      const iframe = document.createElement('iframe');
       if (provider === 'youtube') {
-        iframe.src = 'https://www.youtube-nocookie.com/embed/' + id + '?rel=0&playsinline=1';
-        iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen';
-        iframe.referrerPolicy = 'strict-origin-when-cross-origin';
-        iframe.title = 'Thank-you video';
+        frame.appendChild(youTubePoster(id));
       } else {
+        const iframe = document.createElement('iframe');
         iframe.src = 'https://drive.google.com/file/d/' + id + '/preview';
         iframe.allow = 'autoplay; fullscreen';
+        iframe.allowFullscreen = true;
+        frame.appendChild(iframe);
       }
-      iframe.allowFullscreen = true;
-      frame.appendChild(iframe);
       addButton('Watch full screen', provider === 'youtube'
         ? 'https://www.youtube.com/watch?v=' + id
         : 'https://drive.google.com/file/d/' + id + '/view', 'primary');
