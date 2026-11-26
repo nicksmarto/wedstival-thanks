@@ -41,10 +41,11 @@
      layout, a dark layer with controls over the whole picture. A frame at least as
      tall as it is wide gets the normal layout with controls at the bottom (tested on
      an Android phone: square and tall frames worked; 16:9, 4:3 and 16:9 + 96px did not).
-     So touch devices get a square frame; the landscape video sits in the middle. */
+     So touch devices get a square frame for Drive videos; the landscape video sits in
+     the middle. YouTube's player has no such problem and keeps a 16:9 frame. */
   @media (pointer: coarse) {
-    .frame.landscape { max-width: min(100%, 72vh); }
-    .frame.landscape::before { padding-top: 100%; }
+    .frame.landscape.drive { max-width: min(100%, 72vh); }
+    .frame.landscape.drive::before { padding-top: 100%; }
   }
   /* Phone held sideways: shrink the heading so more of the screen is left for the video. */
   @media (max-height: 500px) and (orientation: landscape) {
@@ -130,14 +131,26 @@
         ? 'A little thank-you from ' + d.signed
         : 'Your video from ' + d.signed + ' is still on its way. Check back soon.');
     if (d.state === 'video') {
+      // Older script versions sent only fileId (always Drive).
+      const provider = d.provider || 'drive';
+      const id = encodeURIComponent(d.videoId || d.fileId);
       const frame = $('video');
-      frame.className = 'frame ' + (d.shape === 'portrait' ? 'portrait' : 'landscape');
+      frame.className = 'frame ' + (d.shape === 'portrait' ? 'portrait' : 'landscape') + ' ' + provider;
       const iframe = document.createElement('iframe');
-      iframe.src = 'https://drive.google.com/file/d/' + encodeURIComponent(d.fileId) + '/preview';
-      iframe.allow = 'autoplay; fullscreen';
+      if (provider === 'youtube') {
+        iframe.src = 'https://www.youtube-nocookie.com/embed/' + id + '?rel=0&playsinline=1';
+        iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen';
+        iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+        iframe.title = 'Thank-you video';
+      } else {
+        iframe.src = 'https://drive.google.com/file/d/' + id + '/preview';
+        iframe.allow = 'autoplay; fullscreen';
+      }
       iframe.allowFullscreen = true;
       frame.appendChild(iframe);
-      addButton('Watch full screen', 'https://drive.google.com/file/d/' + encodeURIComponent(d.fileId) + '/view', 'primary');
+      addButton('Watch full screen', provider === 'youtube'
+        ? 'https://www.youtube.com/watch?v=' + id
+        : 'https://drive.google.com/file/d/' + id + '/view', 'primary');
     }
     if (d.albumUrl) addButton('See the wedding photos', albumHref(), 'secondary');
   }
