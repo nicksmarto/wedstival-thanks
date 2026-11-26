@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Deliberately the ORIGINAL viewport tag (no viewport-fit), to compare with index.html. -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Player test</title>
+<style>
+  body { margin: 0; background: #faf6ef; color: #2b2a27; font: 15px/1.4 -apple-system, Roboto, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: 16px 12px 60px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p { margin: 0 0 16px; color: #6b675f; }
+  section { margin: 0 0 28px; }
+  h2 { font-size: 16px; margin: 0 0 6px; }
+  .note { font-size: 13px; color: #6b675f; margin: 0 0 8px; }
+  .box { width: 100%; margin: 0 auto; background: #000; border-radius: 12px; overflow: hidden; }
+  .box iframe { width: 100%; height: 100%; border: 0; display: block; }
+  /* 1: exactly the original page (portrait frame, aspect-ratio, iframe in normal flow) */
+  .v1 { max-width: 360px; aspect-ratio: 9 / 16; }
+  /* 2: landscape, same technique as the original (aspect-ratio, in flow) */
+  .v2 { aspect-ratio: 16 / 9; }
+  /* 3: landscape, current live technique (padding-top + absolute iframe + 96px) */
+  .v3 { position: relative; }
+  .v3::before { content: ""; display: block; padding-top: calc(56.25% + 96px); }
+  .v3 iframe { position: absolute; inset: 0; }
+  /* 4: 4:3 */
+  .v4 { aspect-ratio: 4 / 3; }
+  /* 5: square */
+  .v5 { aspect-ratio: 1 / 1; }
+  /* 6: landscape with Drive's rm=minimal URL option */
+  .v6 { aspect-ratio: 16 / 9; }
+  /* 7: plain iframe with height attribute, no CSS sizing at all */
+</style>
+</head>
+<body>
+<main>
+  <h1>Player test</h1>
+  <p>Same video, different frames. Play each one for ~10 seconds, then tap the video once. Note which ones look right.</p>
+  <div id="list">Loading...</div>
+</main>
+<script>
+  const API = 'https://script.google.com/macros/s/AKfycbygi8WMZw-jTDt9xHgU7q84WMlQGVfWcOi36rT5uGPPCfotfxcGgZA0qCaHCiKOlm5y/exec';
+  const code = (new URLSearchParams(location.search).get('c') || '').toLowerCase();
+  const variants = [
+    ['1', 'v1', 'Original page: tall portrait frame', ''],
+    ['2', 'v2', 'Landscape 16:9, original sizing method', ''],
+    ['3', 'v3', 'Landscape 16:9 + 96px, current live method', ''],
+    ['4', 'v4', '4:3 frame', ''],
+    ['5', 'v5', 'Square frame', ''],
+    ['6', 'v6', 'Landscape 16:9 with Drive "rm=minimal"', '?rm=minimal'],
+    ['7', '', 'Plain iframe, width 100%, height 240, no frame styling', '']
+  ];
+  fetch(API + '?code=' + encodeURIComponent(code) + '&test=1').then(r => r.json()).then(d => {
+    if (!d.fileId) { document.getElementById('list').textContent = 'No video linked for this code.'; return; }
+    const base = 'https://drive.google.com/file/d/' + encodeURIComponent(d.fileId) + '/preview';
+    const list = document.getElementById('list');
+    list.innerHTML = '';
+    variants.forEach(([n, cls, label, extra]) => {
+      const s = document.createElement('section');
+      s.innerHTML = '<h2>' + n + '. ' + label + '</h2>';
+      const f = document.createElement('iframe');
+      f.src = base + extra;
+      f.allow = 'autoplay; fullscreen';
+      f.allowFullscreen = true;
+      if (cls) {
+        const box = document.createElement('div');
+        box.className = 'box ' + cls;
+        box.appendChild(f);
+        s.appendChild(box);
+      } else {
+        f.width = '100%'; f.height = '240'; f.style.border = '0';
+        s.appendChild(f);
+      }
+      list.appendChild(s);
+    });
+  }).catch(() => { document.getElementById('list').textContent = 'Lookup failed.'; });
+</script>
+</body>
+</html>
