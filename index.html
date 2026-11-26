@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Thank you from Teagan &amp; Nick</title>
+<style>
+  :root { --ink: #2b2a27; --muted: #6b675f; --bg: #faf6ef; --accent: #3d6b5a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: 32px 18px 48px; text-align: center; }
+  h1 { font-family: Georgia, "Times New Roman", serif; font-weight: normal; font-size: 30px;
+       line-height: 1.2; margin: 0 0 6px; }
+  .sub { color: var(--muted); margin: 0 0 22px; }
+  .frame { width: 100%; margin: 0 auto; background: #000; border-radius: 12px; overflow: hidden; }
+  .frame.portrait { max-width: 360px; aspect-ratio: 9 / 16; }
+  .frame.landscape { aspect-ratio: 16 / 9; }
+  .frame iframe { width: 100%; height: 100%; border: 0; display: block; }
+  .actions { margin-top: 20px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+  .btn { display: inline-block; min-width: 250px; padding: 12px 18px; border-radius: 999px;
+         text-decoration: none; font-weight: 600; border: 0; font-size: 16px; cursor: pointer; }
+  .primary { background: var(--accent); color: #fff; }
+  .secondary { border: 1px solid var(--accent); color: var(--accent); background: transparent; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Just a moment...</h1>
+  <p class="sub" id="sub"></p>
+  <div id="video" class="frame portrait hidden"></div>
+  <div class="actions" id="actions"></div>
+</main>
+<script>
+  // The Apps Script web app's /exec URL. Paste it once after deploying.
+  const API = 'https://script.google.com/macros/s/AKfycbygi8WMZw-jTDt9xHgU7q84WMlQGVfWcOi36rT5uGPPCfotfxcGgZA0qCaHCiKOlm5y/exec';
+
+  const params = new URLSearchParams(location.search);
+  const code = (params.get('c') || '').trim().toLowerCase();
+  const isAlbum = (params.get('to') || '').toLowerCase() === 'album';
+  const isTest = params.get('test') === '1';
+
+  const $ = (id) => document.getElementById(id);
+
+  function show(title, sub) {
+    $('title').textContent = title;
+    $('sub').textContent = sub || '';
+  }
+
+  function addButton(label, href, kind) {
+    const a = document.createElement('a');
+    a.className = 'btn ' + kind;
+    a.textContent = label;
+    a.href = href;
+    $('actions').appendChild(a);
+  }
+
+  function albumHref() {
+    const q = new URLSearchParams({ to: 'album' });
+    if (code) q.set('c', code);
+    if (isTest) q.set('test', '1');
+    return '?' + q.toString();
+  }
+
+  async function lookup() {
+    const q = new URLSearchParams();
+    if (isAlbum) q.set('to', 'album');
+    if (code) q.set('c', code);
+    if (isTest) q.set('test', '1');
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 20000);
+    try {
+      const res = await fetch(API + '?' + q.toString(), { signal: ctrl.signal });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function render(d) {
+    if (d.state === 'album') {
+      show('Opening the photo album...');
+      location.replace(d.albumUrl);
+      return;
+    }
+    if (d.state === 'noalbum') {
+      show('Almost there', "The photo album isn't posted yet. Check back soon.");
+      return;
+    }
+    if (d.state === 'notfound') {
+      show('Thank you!', "This link doesn't match one of our videos. Try scanning the code on your card again.");
+      return;
+    }
+    show('Hi ' + d.greeting + '!',
+      d.state === 'video'
+        ? 'A little thank-you from ' + d.signed
+        : 'Your video from ' + d.signed + ' is still on its way. Check back soon.');
+    if (d.state === 'video') {
+      const frame = $('video');
+      frame.className = 'frame ' + (d.shape === 'landscape' ? 'landscape' : 'portrait');
+      const iframe = document.createElement('iframe');
+      iframe.src = 'https://drive.google.com/file/d/' + encodeURIComponent(d.fileId) + '/preview';
+      iframe.allow = 'autoplay; fullscreen';
+      iframe.allowFullscreen = true;
+      frame.appendChild(iframe);
+      addButton('Watch full screen', 'https://drive.google.com/file/d/' + encodeURIComponent(d.fileId) + '/view', 'primary');
+    }
+    if (d.albumUrl) addButton('See the wedding photos', albumHref(), 'secondary');
+  }
+
+  async function start() {
+    $('actions').innerHTML = '';
+    if (!isAlbum && !code) {
+      show('Thank you!', 'Scan the code on your card to see your video.');
+      return;
+    }
+    show(isAlbum ? 'Opening the photo album...' : 'Loading your video...');
+    try {
+      render(await lookup());
+    } catch (err) {
+      show('Hmm, that didn\'t load', 'Check your connection and try again.');
+      const b = document.createElement('button');
+      b.className = 'btn primary';
+      b.textContent = 'Try again';
+      b.onclick = start;
+      $('actions').appendChild(b);
+    }
+  }
+
+  start();
+</script>
+</body>
+</html>
